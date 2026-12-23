@@ -96,7 +96,7 @@ images. Public project cards use the existing two-column layout and display an
 uploaded image when present. Repository links are shown only after verification.
 Image uploads use the protected admin endpoints `/api/admin/media` (also
 available as an authenticated `POST /api/media` for integration) and accept
-JPEG/PNG/WebP up to 5 MB. Files are stored in the
+JPEG/PNG/WebP up to 3 MB. Files are stored in the
 `portfolio_media` table as PostgreSQL `BYTEA`, never on disk. The media manager
 supports public/private media visibility and removes image references when
 an image is deleted. The selected profile photo and images attached to public

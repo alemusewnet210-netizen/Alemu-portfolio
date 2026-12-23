@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  const apiEnabled = Boolean(env.DATABASE_URL || env.VITE_API_BASE)
+  const apiEnabled = mode === 'production' || Boolean(env.DATABASE_URL || env.VITE_API_BASE)
   const apiPort = env.PORT || '5001'
 
   return {

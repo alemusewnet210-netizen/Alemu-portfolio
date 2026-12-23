@@ -588,7 +588,7 @@ export default function AdminPanel() {
                 <div><p className="eyebrow">Credentials</p><h2>Certificates</h2></div>
                 <span>{certificates.length} saved</span>
               </div>
-              <p className="admin-helper">PDF, JPG, or PNG up to 5 MB. Public certificates appear on your portfolio; you can keep a certificate private.</p>
+              <p className="admin-helper">PDF, JPG, or PNG up to 3 MB. Public certificates appear on your portfolio; you can keep a certificate private.</p>
               <form className="admin-form admin-grid-form" onSubmit={handleCertificateSubmit}>
                 <label>Certificate title<input value={certificateForm.title} onChange={(event) => setCertificateForm({ ...certificateForm, title: event.target.value })} required maxLength="180" /></label>
                 <label>Issuer<input value={certificateForm.issuer} onChange={(event) => setCertificateForm({ ...certificateForm, issuer: event.target.value })} maxLength="180" /></label>

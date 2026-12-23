@@ -34,8 +34,8 @@ const contactMailer = smtpUser && smtpPassword && Number.isInteger(smtpPort) && 
 const sessionCookieName = 'portfolio_admin'
 const sessionLifetimeSeconds = 8 * 60 * 60
 const githubProjectsCacheDuration = 5 * 60 * 1000
-const certificateMaxFileSize = 5 * 1024 * 1024
-const imageMaxFileSize = 5 * 1024 * 1024
+const certificateMaxFileSize = 3 * 1024 * 1024
+const imageMaxFileSize = 3 * 1024 * 1024
 const acceptedCertificateTypes = new Set(['application/pdf', 'image/jpeg', 'image/png'])
 const acceptedImageTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
 let githubProjectsCache
@@ -146,6 +146,12 @@ if (!databaseUrl) {
 const pool = new Pool({
   connectionString: databaseUrl,
   ssl: { rejectUnauthorized: true },
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000,
+})
+pool.on('error', (error) => {
+  console.error('A Neon/PostgreSQL idle connection failed:', error.message)
 })
 const app = express()
 const isAllowedFrontendOrigin = (origin) => {
@@ -625,7 +631,7 @@ app.get('/api/admin/session', (req, res) => {
 
 const handleMediaUpload = async (req, res) => {
   if (!req.file || !hasValidImageSignature(req.file)) {
-    res.status(400).json({ error: 'Choose a valid JPEG, PNG, or WebP image (maximum 5 MB).' })
+    res.status(400).json({ error: 'Choose a valid JPEG, PNG, or WebP image (maximum 3 MB).' })
     return
   }
   const title = typeof req.body.title === 'string' ? req.body.title.trim() : ''
@@ -1628,7 +1634,7 @@ app.use((error, req, res, next) => {
     const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400
     res.status(status).json({
       error: error.code === 'LIMIT_FILE_SIZE'
-        ? 'Uploaded files must be 5 MB or smaller.'
+        ? 'Uploaded files must be 3 MB or smaller.'
         : 'Only one file can be uploaded at a time.',
     })
     return
@@ -1692,4 +1698,9 @@ const startServer = async () => {
   }
 }
 
-startServer()
+export { app, pool, initializeDatabase }
+export default app
+
+if (!process.env.VERCEL) {
+  startServer()
+}
