@@ -1,268 +1,261 @@
-import { useEffect, useRef, useState } from 'react'
-import JSZip from 'jszip'
+import { useEffect, useState } from 'react'
 import './App.css'
 import NavBar from './components/NavBar'
 import About from './components/About'
-import Skills from './components/Skills'
-import Education from './components/Education'
+import AboutPage from './components/AboutPage'
 import Projects from './components/Projects'
 import Contact from './components/Contact'
+import AdminPanel from './components/AdminPanel'
 
 const API_BASE = import.meta.env.VITE_API_BASE || ''
-const CONTACT_API_URL = 'http://localhost/react1/contact.php'
+const API_ENABLED = import.meta.env.VITE_API_ENABLED === true
+const getPageFromHash = () => {
+  switch (window.location.hash) {
+    case '':
+      return window.location.pathname.replace(/\/$/, '') === '/about' ? 'about' : 'home'
+    case '#home':
+      return 'home'
+    case '#about':
+      return 'about'
+    case '#projects':
+      return 'projects'
+    case '#contact':
+      return 'contact'
+    default:
+      return 'about'
+  }
+}
 
 function App() {
-  const [projectTitle, setProjectTitle] = useState('')
-  const [projectCategory, setProjectCategory] = useState('Web App')
-  const [selectedFiles, setSelectedFiles] = useState([])
-  const [uploadedProjects, setUploadedProjects] = useState([])
-  const [uploadMessage, setUploadMessage] = useState('')
-  const [isUploading, setIsUploading] = useState(false)
-  const [expandedFiles, setExpandedFiles] = useState({})
+  const [isAdminPage, setIsAdminPage] = useState(() => (
+    window.location.pathname.replace(/\/$/, '') === '/admin' || window.location.hash === '#admin'
+  ))
+
+  useEffect(() => {
+    const updateAdminRoute = () => setIsAdminPage(
+      window.location.pathname.replace(/\/$/, '') === '/admin' || window.location.hash === '#admin',
+    )
+    window.addEventListener('hashchange', updateAdminRoute)
+    window.addEventListener('popstate', updateAdminRoute)
+    return () => {
+      window.removeEventListener('hashchange', updateAdminRoute)
+      window.removeEventListener('popstate', updateAdminRoute)
+    }
+  }, [])
+
+  return isAdminPage ? <AdminPanel /> : <PortfolioPage />
+}
+
+function ContactCallToAction({ onClick }) {
+  return (
+    <section className="home-cta">
+      <div className="page-container">
+        <h2>Ready to Work Together?</h2>
+        <p>I&apos;m always open to discussing new projects and opportunities.</p>
+        <button className="button button-primary" type="button" onClick={onClick}>
+          Get In Touch
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function PortfolioPage() {
+  const [page, setPage] = useState(getPageFromHash)
   const [contactName, setContactName] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const [contactMessage, setContactMessage] = useState('')
   const [contactResponse, setContactResponse] = useState('')
+  const [contactStatus, setContactStatus] = useState('idle')
   const [likes, setLikes] = useState(0)
-  const fileInputRef = useRef(null)
+  const [likeStatus, setLikeStatus] = useState(API_ENABLED ? 'loading' : 'disabled')
+  const [projectsVisible, setProjectsVisible] = useState(true)
+
+  const showProjects = () => setProjectsVisible(true)
+  const showContactPage = () => {
+    window.location.hash = '#contact'
+  }
 
   useEffect(() => {
-    fetchProjects()
-
-    fetch('http://localhost/react1/contact.php')
-      .then((res) => res.json())
-      .then((data) => console.log('Backend Status:', data.status))
-      .catch((err) => console.error('Backend is unreachable. Check XAMPP!', err))
+    const updatePage = () => setPage(getPageFromHash())
+    window.addEventListener('hashchange', updatePage)
+    return () => window.removeEventListener('hashchange', updatePage)
   }, [])
 
-  const fetchProjects = async () => {
-    try {
-      const response = await fetch(`${API_BASE}/api/projects`)
-      if (!response.ok) {
-        throw new Error('Failed to load projects')
-      }
-      const data = await response.json()
-      setUploadedProjects(data)
-    } catch (error) {
-      setUploadMessage('Unable to load saved projects. Please start the server and refresh.')
-    }
-  }
-
-  const toggleFileExpand = (projectId, filePath) => {
-    const key = `${projectId}-${filePath}`
-    setExpandedFiles((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }))
-  }
-
-  const isTextFile = (file) => {
-    const textTypes = [
-      'text/',
-      'application/javascript',
-      'application/json',
-      'application/xml',
-      'application/xhtml+xml',
-      'application/x-httpd-php',
-      'application/x-sh',
-    ]
-    return (
-      textTypes.some((type) => file.type.includes(type)) ||
-      /\.(js|jsx|ts|tsx|css|html|json|md|py|php|java|c|cpp|h|txt|xml|sh|yml|yaml)$/i.test(file.name)
-    )
-  }
-
-  const readFileAsText = (file) =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result?.toString() || '')
-      reader.onerror = reject
-      reader.readAsText(file)
+  useEffect(() => {
+    if (!window.location.hash) return
+    const targetId = window.location.hash.slice(1)
+    window.requestAnimationFrame(() => {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' })
     })
+  }, [page])
 
-  const extractZipFile = async (file) => {
-    try {
-      const arrayBuffer = await file.arrayBuffer()
-      const zip = new JSZip()
-      await zip.loadAsync(arrayBuffer)
-      const extractedFiles = []
+  useEffect(() => {
+    if (!API_ENABLED) return undefined
 
-      for (const [filePath, zipEntry] of Object.entries(zip.files)) {
-        if (!zipEntry.dir) {
-          try {
-            const content = await zipEntry.async('text')
-            extractedFiles.push({
-              name: zipEntry.name,
-              path: filePath,
-              size: content.length,
-              content: content,
-            })
-          } catch {
-            extractedFiles.push({
-              name: zipEntry.name,
-              path: filePath,
-              size: 0,
-              content: '[Unable to read binary file]',
-            })
-          }
+    const fetchLikes = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/likes`)
+        if (!response.ok) throw new Error('Unable to load likes')
+        const data = await response.json()
+        if (!Number.isSafeInteger(data.count) || data.count < 0) {
+          throw new Error('Invalid likes response')
         }
+        setLikes(data.count)
+        setLikeStatus('ready')
+      } catch {
+        setLikeStatus('error')
       }
-
-      return extractedFiles
-    } catch (error) {
-      console.error('Error extracting zip:', error)
-      return []
-    }
-  }
-
-  const handleFileChange = (event) => {
-    const files = event.target.files ? Array.from(event.target.files) : []
-    setSelectedFiles(files)
-    setUploadMessage('')
-  }
-
-  const handleUpload = async (event) => {
-    event.preventDefault()
-
-    if (!projectTitle.trim() || selectedFiles.length === 0) {
-      setUploadMessage('Please enter a project title and select at least one file or folder.')
-      return
     }
 
-    setIsUploading(true)
-    setUploadMessage('')
-
-    try {
-      const fileData = []
-
-      for (const file of selectedFiles) {
-        const isZip = file.name.toLowerCase().endsWith('.zip')
-
-        if (isZip) {
-          const extractedFiles = await extractZipFile(file)
-          fileData.push(...extractedFiles)
-        } else {
-          const fileInfo = {
-            name: file.name,
-            path: file.webkitRelativePath || file.name,
-            size: file.size,
-            content: isTextFile(file) ? await readFileAsText(file) : '[Binary or unsupported file type]',
-          }
-          fileData.push(fileInfo)
-        }
-      }
-
-      const response = await fetch(`${API_BASE}/api/projects`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          title: projectTitle.trim(),
-          category: projectCategory,
-          files: fileData,
-        }),
-      })
-
-      if (!response.ok) {
-        throw new Error('Upload failed')
-      }
-
-      setProjectTitle('')
-      setSelectedFiles([])
-      if (fileInputRef.current) {
-        fileInputRef.current.value = null
-      }
-      setUploadMessage('Project uploaded successfully.')
-
-      await fetchProjects()
-    } catch {
-      setUploadMessage('Unable to save the selected files. Please try again later.')
-    } finally {
-      setIsUploading(false)
-    }
-  }
+    fetchLikes()
+  }, [])
 
   const handleContactSubmit = async (event) => {
     event.preventDefault()
 
     if (!contactName.trim() || !contactEmail.trim() || !contactMessage.trim()) {
-      setContactResponse('Error: Please complete all contact fields before sending.')
+      setContactStatus('error')
+      setContactResponse('Please complete all contact fields before sending.')
       return
     }
 
+    if (!API_ENABLED) {
+      setContactStatus('error')
+      setContactResponse('Please email me directly at alemusewnet210@gmail.com.')
+      return
+    }
+
+    setContactStatus('sending')
+    setContactResponse('')
+
     try {
-      const response = await fetch('http://localhost/portfolio-backend/contact.php', {
+      const response = await fetch(`${API_BASE}/api/contact`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: contactName.trim(),
           email: contactEmail.trim(),
           message: contactMessage.trim(),
         }),
       })
-
-      const data = await response.json()
-      if (response.ok && data.status === 'success') {
-        setContactResponse(`Success: ${data.message}`)
-        setContactName('')
-        setContactEmail('')
-        setContactMessage('')
-      } else {
-        setContactResponse(`Error: ${data.message || 'Unable to send contact message.'}`)
+      let data
+      try {
+        data = await response.json()
+      } catch {
+        throw new Error('The contact service returned an invalid response. Please email me directly.')
       }
+
+      if (!response.ok || data.status !== 'success') {
+        throw new Error(data.message || 'Unable to deliver your message.')
+      }
+
+      setContactStatus('success')
+      setContactResponse(data.message)
+      setContactName('')
+      setContactEmail('')
+      setContactMessage('')
     } catch (error) {
-      setContactResponse(`Error: ${error.message || 'Unable to connect to the contact server.'}`)
+      setContactStatus('error')
+      setContactResponse(error.message || 'Unable to deliver your message. Please try again.')
     }
   }
 
-  const handleLike = () => {
-    setLikes(likes + 1)
+  const handleLike = async () => {
+    if (likeStatus !== 'ready') return
+
+    setLikeStatus('updating')
+    try {
+      const response = await fetch(`${API_BASE}/api/likes`, { method: 'POST' })
+      if (!response.ok) throw new Error('Unable to update likes')
+      const data = await response.json()
+      if (!Number.isSafeInteger(data.count) || data.count < 0) {
+        throw new Error('Invalid likes response')
+      }
+      setLikes(data.count)
+      setLikeStatus('ready')
+    } catch {
+      setLikeStatus('error')
+    }
   }
 
   return (
     <div className="portfolio">
-      <header>
+      <header className="site-header">
         <div className="header-inner">
-          <img src="/profile.jpg" alt="Alemu Sewnet profile" className="profile-image" />
-          <div className="header-text">
-            <h1>Alemu Sewnet</h1>
-            <NavBar />
-          </div>
+          <NavBar onViewProjects={showProjects} />
         </div>
       </header>
 
-      <About />
-      <Skills />
-      <Education />
-      <Projects />
-      <Contact
-        contactName={contactName}
-        contactEmail={contactEmail}
-        contactMessage={contactMessage}
-        setContactName={setContactName}
-        setContactEmail={setContactEmail}
-        setContactMessage={setContactMessage}
-        contactResponse={contactResponse}
-        handleContactSubmit={handleContactSubmit}
-      />
+      <main>
+        {page === 'home' && (
+          <>
+            <About id="home" onViewProjects={showProjects} />
+            <ContactCallToAction onClick={showContactPage} />
+          </>
+        )}
+        {page === 'about' && (
+          <AboutPage />
+        )}
+        {page === 'projects' && (
+          <Projects visible={projectsVisible} onViewProjects={showProjects} />
+        )}
+        {page === 'contact' && (
+          <>
+            <Contact
+              contactName={contactName}
+              contactEmail={contactEmail}
+              contactMessage={contactMessage}
+              setContactName={setContactName}
+              setContactEmail={setContactEmail}
+              setContactMessage={setContactMessage}
+              contactResponse={contactResponse}
+              contactStatus={contactStatus}
+              handleContactSubmit={handleContactSubmit}
+            />
+          </>
+        )}
+      </main>
 
-      <footer>
-        <div className="footer-content">
-          <p>&copy; 2026 Alemu Sewnet. All rights reserved.</p>
-          <div className="social-media">
-            <a href="https://t.me/yourtelegram" target="_blank" rel="noreferrer">Telegram</a>
-            <a href="https://tiktok.com/@yourusername" target="_blank" rel="noreferrer">TikTok</a>
-            <a href="https://facebook.com/yourprofile" target="_blank" rel="noreferrer">Facebook</a>
-            <a href="https://linkedin.com/in/alemu-sewnet" target="_blank" rel="noreferrer">LinkedIn</a>
-            <a href="https://github.com/alemusewnet" target="_blank" rel="noreferrer">GitHub</a>
+      <footer className="site-footer">
+        <div className="footer-content page-container">
+          <div className="footer-column">
+            <a className="brand footer-brand" href="#home">
+              <img src="/logo.png" alt="" className="footer-logo" />
+              <span>Alemu Sewnet</span>
+            </a>
+            <h2>Contact</h2>
+            <a href="tel:+251932261668">+251 932 261 668</a>
+            <a href="mailto:alemusewnet210@gmail.com">alemusewnet210@gmail.com</a>
+            <span>Ethiopia</span>
           </div>
-          <div className="like-section">
-            <button onClick={handleLike} className="like-btn">👍 Like ({likes})</button>
+          <div className="footer-column">
+            <h2>Quick Links</h2>
+            <a href="#home">Home</a>
+            <a href="#about">About Me</a>
+            <a href="#projects" onClick={showProjects}>Projects</a>
+            <a href="#contact">Contact</a>
           </div>
-          <p className="developed-by">Developed by Alemu Sewnet, 3rd year computer science student</p>
+          <div className="footer-column">
+            <h2>Follow Me</h2>
+            <a href="https://github.com/alemusewnet210-netizen" target="_blank" rel="noreferrer">GitHub ↗</a>
+            <a href="https://www.linkedin.com/in/alemu-sewnet" target="_blank" rel="noreferrer">LinkedIn ↗</a>
+            <button
+              type="button"
+              onClick={handleLike}
+              className="like-btn"
+              disabled={likeStatus !== 'ready'}
+              aria-label={likeStatus === 'error' ? 'Like this portfolio' : `Like this portfolio, ${likes ?? 'loading'} likes`}
+            >
+              <span aria-hidden="true">♥</span>
+              {likeStatus === 'loading' || likeStatus === 'updating'
+                ? 'Loading likes…'
+                : likeStatus === 'error'
+                  ? 'Like'
+                  : `Like · ${likes}`}
+            </button>
+          </div>
+          <p className="copyright">&copy; 2026 Alemu Sewnet. All rights reserved.</p>
         </div>
       </footer>
     </div>

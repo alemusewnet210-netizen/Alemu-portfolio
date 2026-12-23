@@ -4,7 +4,7 @@ Alemu Sewnet — ራዕይ  / CV
 - ስም: Alemu Sewnet
 - ስልክ: 0932261668
 - ኢሜይል: alemusewnet210@gmail.com
-- አገልግሎት: 3rd year Computer Science student
+- ሙያ: Full-Stack Developer
 
 ማጠቃለያ
 የድር ልማት፣ መረጃ ትንበያ እና ግራፊክስ እንዲሁም PHP/React የሚጠቀሙ ፕሮጀክቶች ላይ በተባባሪነት ለማቅረብ እውቀት እና ልምድ አለኝ። ፕሮጄክቶቼ በነጻ የሚታዩ ሙከራዎችን እና የስራ ስርዓቶችን ይዟሉ።

@@ -4,7 +4,7 @@ Contact
 - Name: Alemu Sewnet
 - Phone: 0932261668
 - Email: alemusewnet210@gmail.com
-- Note: 3rd year Computer Science student
+- Role: Full-Stack Developer
 
 Summary
 Motivated web developer and data practitioner with experience building full-stack PHP/JavaScript applications, machine learning models in Python, and OpenGL graphics projects. Comfortable working in teams and shipping production-ready features.
