@@ -85,9 +85,11 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
 The admin session is held in an HTTP-only cookie and expires after eight hours.
-Admin write requests must come from the configured `FRONTEND_ORIGIN`; failed
-sign-ins are rate-limited. Production cookies use `SameSite=None; Secure` so
-separately hosted frontend and API origins can work over HTTPS.
+Admin write requests must come from the configured `FRONTEND_ORIGIN` or the
+Vercel production/deployment origin; failed sign-ins are rate-limited.
+For a custom frontend domain or separately hosted API, set `FRONTEND_ORIGIN` to
+the frontend's exact HTTPS origin. Production cookies use `SameSite=None;
+Secure` so separately hosted frontend and API origins can work over HTTPS.
 In development, the API also accepts HTTP origins on `localhost`, `127.0.0.1`,
 and `::1` at any port so Vite's automatic fallback ports work.
 Project titles, categories, summaries, and technologies can be managed with
@@ -164,6 +166,8 @@ GitHub repository page and confirm the expected files are present and `.env`
 is absent.
 
 For deployment, set `DATABASE_URL`, `ADMIN_PASSWORD`, and
-`ADMIN_SESSION_SECRET` as server-side environment variables. Set `FRONTEND_ORIGIN`
-to the frontend's exact origin. If frontend and API are on different origins,
-set `VITE_API_BASE` to the API origin when building the frontend.
+`ADMIN_SESSION_SECRET` as server-side environment variables. Vercel production
+and deployment origins are allowed automatically; set `FRONTEND_ORIGIN` to the
+exact frontend origin when using a custom domain. If frontend and API are on
+different origins, set `VITE_API_BASE` to the API origin when building the
+frontend.

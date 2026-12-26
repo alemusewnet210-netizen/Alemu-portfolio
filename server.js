@@ -17,6 +17,20 @@ const githubUsername = process.env.GITHUB_USERNAME || 'alemusewnet210-netizen'
 const adminPassword = process.env.ADMIN_PASSWORD
 const adminSessionSecret = process.env.ADMIN_SESSION_SECRET
 const frontendOrigin = process.env.FRONTEND_ORIGIN || 'http://localhost:5173'
+const normalizeOrigin = (value, defaultProtocol = '') => {
+  if (typeof value !== 'string' || !value) return null
+  try {
+    const url = new URL(value.includes('://') ? value : `${defaultProtocol}//${value}`)
+    return ['http:', 'https:'].includes(url.protocol) ? url.origin : null
+  } catch {
+    return null
+  }
+}
+const allowedFrontendOrigins = new Set([
+  normalizeOrigin(frontendOrigin),
+  normalizeOrigin(process.env.VERCEL_PROJECT_PRODUCTION_URL, 'https:'),
+  normalizeOrigin(process.env.VERCEL_URL, 'https:'),
+].filter(Boolean))
 const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com'
 const smtpPort = Number(process.env.SMTP_PORT || 465)
 const smtpUser = process.env.SMTP_USER?.trim()
@@ -155,7 +169,8 @@ pool.on('error', (error) => {
 })
 const app = express()
 const isAllowedFrontendOrigin = (origin) => {
-  if (origin === frontendOrigin) return true
+  const normalizedOrigin = normalizeOrigin(origin)
+  if (normalizedOrigin && allowedFrontendOrigins.has(normalizedOrigin)) return true
   if (process.env.NODE_ENV === 'production' || typeof origin !== 'string') return false
   try {
     const url = new URL(origin)
